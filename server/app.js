@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync, unlinkSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -879,9 +879,25 @@ export function createApp({ dataDir, password, authDisabled = false } = {}) {
     });
   });
 
+  /**
+   * Daily safety copy next to the database (kept for 14 days). Protects against
+   * accidental deletions; for off-site safety use the download in the settings.
+   */
+  function dailyBackup() {
+    if (!dataDir || dataDir === ':memory:') return null;
+    const dir = join(dataDir, 'backups');
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, `stundenwerk-${new Date().toISOString().slice(0, 10)}.db`);
+    if (!existsSync(file)) db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+    const old = readdirSync(dir).filter((f) => /^stundenwerk-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort().slice(0, -14);
+    for (const f of old) unlinkSync(join(dir, f));
+    return file;
+  }
+
   return {
     server,
     db,
+    dailyBackup,
     close: () => new Promise((done) => server.close(() => { db.close(); done(); })),
   };
 }

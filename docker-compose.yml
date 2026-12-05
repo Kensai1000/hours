@@ -1,0 +1,32 @@
+# Stundenwerk auf dem Hetzner-Server (trading-01).
+# Hängt sich in das vorhandene Docker-Netz des trading-Stacks, damit der
+# bestehende Cloudflare-Tunnel den Container unter http://stundenwerk:3000
+# erreicht. Es wird KEIN Port nach außen geöffnet.
+name: stundenwerk
+
+services:
+  stundenwerk:
+    build: .
+    container_name: stundenwerk
+    restart: unless-stopped
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?APP_PASSWORD in .env setzen}
+      TZ: ${TZ:-Pacific/Honolulu}
+    volumes:
+      - stundenwerk-data:/data
+    expose:
+      - "3000"
+    networks:
+      - trading-net
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+
+networks:
+  trading-net:
+    external: true
+    name: ${TUNNEL_NETWORK:-trading-stack_trading-net}
+
+volumes:
+  stundenwerk-data:

@@ -11,6 +11,16 @@ app.server.listen(port, process.env.HOST || '0.0.0.0', () => {
   console.log(`Stundenwerk läuft auf Port ${port}`);
 });
 
+const backup = () => {
+  try {
+    app.dailyBackup();
+  } catch (err) {
+    console.error('Backup fehlgeschlagen:', err.message);
+  }
+};
+backup();
+setInterval(backup, 6 * 60 * 60 * 1000).unref();
+
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => app.close().then(() => process.exit(0)));
 }

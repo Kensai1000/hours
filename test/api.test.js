@@ -149,3 +149,23 @@ test('Cross-Site-Schreibzugriffe werden abgelehnt', async () => {
   });
   assert.equal(res.status, 403);
 });
+
+test('Tägliche Sicherung wird angelegt und alte werden aufgeräumt', async () => {
+  const { mkdtempSync, readdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'sw-test-'));
+  const second = createApp({ dataDir: dir, password: 'x' });
+  try {
+    const backups = join(dir, 'backups');
+    second.dailyBackup();
+    for (let d = 1; d <= 20; d++) writeFileSync(join(backups, `stundenwerk-2020-01-${String(d).padStart(2, '0')}.db`), '');
+    second.dailyBackup();
+    const files = readdirSync(backups);
+    assert.equal(files.length, 14);
+    assert.ok(files.includes(`stundenwerk-${new Date().toISOString().slice(0, 10)}.db`));
+  } finally {
+    second.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
