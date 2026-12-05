@@ -48,6 +48,9 @@ export function createAuth({ db, password, disabled }) {
     if (disabled) return;
     const ip = clientIp(req);
     const now = Date.now();
+    if (attempts.size > 5000) {
+      for (const [key, value] of attempts) if (value.resetAt < now) attempts.delete(key);
+    }
     let slot = attempts.get(ip);
     if (!slot || slot.resetAt < now) {
       slot = { count: 0, resetAt: now + WINDOW_MS };

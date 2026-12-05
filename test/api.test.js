@@ -169,3 +169,18 @@ test('Tägliche Sicherung wird angelegt und alte werden aufgeräumt', async () =
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Anmeldung wird nach zu vielen Fehlversuchen gebremst', async () => {
+  const guarded = createApp({ dataDir: ':memory:', password: 'richtig' });
+  await new Promise((r) => guarded.server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${guarded.server.address().port}/api/login`;
+  const tryLogin = (password) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) }).then((r) => r.status);
+  try {
+    for (let i = 0; i < 8; i++) assert.equal(await tryLogin('falsch'), 401);
+    assert.equal(await tryLogin('richtig'), 429, 'auch das richtige Passwort wird jetzt abgewiesen');
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'null' }, body: '{}' });
+    assert.equal(res.status, 403);
+  } finally {
+    await guarded.close();
+  }
+});

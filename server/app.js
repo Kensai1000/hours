@@ -847,7 +847,15 @@ export function createApp({ dataDir, password, authDisabled = false } = {}) {
       if (req.method !== 'GET') {
         // CSRF guard: browsers send Origin on cross-site writes; it must match.
         const origin = req.headers.origin;
-        if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'Ungültige Herkunft');
+        if (origin) {
+          let originHost = null;
+          try {
+            originHost = new URL(origin).host;
+          } catch {
+            /* "null" or malformed origin */
+          }
+          if (originHost !== req.headers.host) throw new HttpError(403, 'Ungültige Herkunft');
+        }
         if (Number(req.headers['content-length'] || 0) > 0 && !String(req.headers['content-type'] || '').startsWith('application/json')) {
           throw new HttpError(415, 'JSON erwartet');
         }
