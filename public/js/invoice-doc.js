@@ -26,7 +26,7 @@ export function InvoiceDocument({ invoice, business, client }) {
         <div class="doc-kind">
           <div>${t.invoice}</div>
           <span>${invoice.number}</span>
-          ${invoice.status === 'void' && html`<div class="doc-void" style="font-size:12px;letter-spacing:.1em;color:#b4281e">${t.void}</div>`}
+          ${invoice.status === 'void' && html`<div class="doc-void">${t.void}</div>`}
         </div>
       </div>
       <dl class="doc-meta">

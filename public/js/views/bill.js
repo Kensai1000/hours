@@ -151,7 +151,7 @@ export function BuilderView({ clientId }) {
                 <span>Positionen</span>
                 <div class="seg" style="justify-self:start">
                   <button type="button" class=${form.grouping === 'entry' ? 'on' : ''} onClick=${() => up({ grouping: 'entry' })}>Jede Zeit einzeln</button>
-                  <button type="button" class=${form.grouping === 'task' ? 'on' : ''} onClick=${() => up({ grouping: 'task' })}>Nach Aufgabe zusammengefasst</button>
+                  <button type="button" class=${form.grouping === 'task' ? 'on' : ''} onClick=${() => up({ grouping: 'task' })}>Nach Aufgabe gebündelt</button>
                 </div>
               </div>
             </div>
