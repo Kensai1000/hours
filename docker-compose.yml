@@ -10,7 +10,12 @@ services:
     container_name: stundenwerk
     restart: unless-stopped
     environment:
-      APP_PASSWORD: ${APP_PASSWORD:?APP_PASSWORD in .env setzen}
+      # Anmeldung über Cloudflare Access (Google-Login); Details in der README.
+      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:-}
+      ACCESS_AUD: ${ACCESS_AUD:-}
+      ACCESS_EMAILS: ${ACCESS_EMAILS:-}
+      # Alternative ohne Cloudflare Access: eigenes Passwort.
+      APP_PASSWORD: ${APP_PASSWORD:-}
       TZ: ${TZ:-Pacific/Honolulu}
     volumes:
       - stundenwerk-data:/data

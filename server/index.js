@@ -5,6 +5,13 @@ const app = createApp({
   dataDir: process.env.DATA_DIR || './data',
   password: process.env.APP_PASSWORD,
   authDisabled: process.env.AUTH_DISABLED === '1',
+  access: process.env.ACCESS_TEAM_DOMAIN
+    ? {
+        teamDomain: process.env.ACCESS_TEAM_DOMAIN,
+        aud: process.env.ACCESS_AUD || '',
+        emails: (process.env.ACCESS_EMAILS || '').split(','),
+      }
+    : null,
 });
 
 app.server.listen(port, process.env.HOST || '0.0.0.0', () => {

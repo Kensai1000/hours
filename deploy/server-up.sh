@@ -1,6 +1,6 @@
 #!/bin/sh
 # Läuft AUF DEM SERVER (wird von deploy.sh aufgerufen): legt beim ersten Mal
-# die .env mit einem zufälligen Passwort an, baut das Image und startet neu.
+# die .env an (Anmeldung über Cloudflare Access), baut das Image und startet neu.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -15,11 +15,10 @@ if ! docker network inspect "$NETWORK" >/dev/null 2>&1; then
   exit 1
 fi
 
-NEW_PASSWORD=""
+TEAM_DOMAIN="${STUNDENWERK_ACCESS_TEAM:-kps-internal.cloudflareaccess.com}"
 if [ ! -f .env ]; then
-  NEW_PASSWORD="$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-20)"
   umask 077
-  printf 'APP_PASSWORD=%s\nTZ=Pacific/Honolulu\nTUNNEL_NETWORK=%s\n' "$NEW_PASSWORD" "$NETWORK" > .env
+  printf 'ACCESS_TEAM_DOMAIN=%s\nTZ=Pacific/Honolulu\nTUNNEL_NETWORK=%s\n' "$TEAM_DOMAIN" "$NETWORK" > .env
 fi
 
 docker compose up -d --build
@@ -39,8 +38,7 @@ if [ "$status" != "healthy" ]; then
 fi
 
 echo "✓ Stundenwerk läuft (intern erreichbar unter http://stundenwerk:3000)."
-if [ -n "$NEW_PASSWORD" ]; then
-  echo
-  echo "  Dein Passwort für die Anmeldung:  $NEW_PASSWORD"
-  echo "  (steht auf dem Server in ~/stundenwerk/.env – bitte im Passwortmanager sichern)"
+if grep -q '^ACCESS_TEAM_DOMAIN=.' .env; then
+  echo "  Anmeldung: über Cloudflare Access ($(sed -n 's/^ACCESS_TEAM_DOMAIN=//p' .env | tail -1))."
+  echo "  Ohne Access-Anwendung für die Adresse lässt die App niemanden hinein."
 fi

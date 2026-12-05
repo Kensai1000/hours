@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { openDatabase, transaction } from './db.js';
 import { createAuth } from './auth.js';
+import { createAccessVerifier } from './access.js';
 import {
   HttpError,
   addDays,
@@ -56,12 +57,16 @@ const ENTRY_SELECT = `
   ${ENTRY_FROM}`;
 const UNBILLED = `e.invoice_id IS NULL AND e.state = 'open'`;
 
-export function createApp({ dataDir, password, authDisabled = false } = {}) {
-  if (!authDisabled && !password) {
-    throw new Error('APP_PASSWORD fehlt. Setze APP_PASSWORD oder (nur hinter eigenem Zugriffsschutz) AUTH_DISABLED=1.');
+export function createApp({ dataDir, password, authDisabled = false, access = null } = {}) {
+  if (!authDisabled && !password && !access) {
+    throw new Error(
+      'Keine Anmeldung konfiguriert. Setze ACCESS_TEAM_DOMAIN (Cloudflare Access), APP_PASSWORD oder (nur hinter eigenem Zugriffsschutz) AUTH_DISABLED=1.',
+    );
   }
   const { db } = openDatabase(dataDir);
-  const auth = createAuth({ db, password, disabled: authDisabled });
+  // With Cloudflare Access the proxy signs users in; the app only verifies the token.
+  const accessVerifier = access && !authDisabled ? createAccessVerifier(access) : null;
+  const auth = createAuth({ db, password, disabled: authDisabled || Boolean(accessVerifier) });
   const routes = [];
   const route = (method, path, handler, { open = false } = {}) => {
     const keys = [];
@@ -103,12 +108,15 @@ export function createApp({ dataDir, password, authDisabled = false } = {}) {
   // ---------------------------------------------------------------- session
   route('GET', '/healthz', () => ({ ok: true }), { open: true });
 
-  route('GET', '/api/session', ({ req }) => ({
+  route('GET', '/api/session', ({ req, identity }) => ({
     authenticated: auth.isAuthenticated(req),
-    auth_disabled: auth.disabled,
+    auth_disabled: auth.disabled && !accessVerifier,
+    mode: accessVerifier ? 'access' : auth.disabled ? 'none' : 'password',
+    email: identity?.email || null,
   }), { open: true });
 
   route('POST', '/api/login', ({ req, res, body }) => {
+    if (accessVerifier) throw new HttpError(400, 'Die Anmeldung läuft über Cloudflare Access.');
     auth.login(req, res, body.password);
     return { ok: true };
   }, { open: true });
@@ -831,6 +839,20 @@ export function createApp({ dataDir, password, authDisabled = false } = {}) {
     const url = new URL(req.url, 'http://localhost');
     const { pathname } = url;
     const isApi = pathname.startsWith('/api/') || pathname === '/healthz';
+    let identity = null;
+    if (accessVerifier && pathname !== '/healthz') {
+      // Nothing is served without a valid Cloudflare Access token – not even the page itself.
+      identity = await accessVerifier.identify(req);
+      if (!identity) {
+        if (isApi) {
+          sendJson(res, 401, { error: 'Nicht angemeldet' });
+        } else {
+          res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end('Kein Zugriff: Die Anmeldung über Cloudflare Access fehlt oder ist abgelaufen.');
+        }
+        return;
+      }
+    }
     if (!isApi) {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405);
@@ -863,7 +885,7 @@ export function createApp({ dataDir, password, authDisabled = false } = {}) {
       if (!found.open && !auth.isAuthenticated(req)) throw new HttpError(401, 'Nicht angemeldet');
       const params = Object.fromEntries(found.keys.map((key, i) => [key, Number(match[i + 1])]));
       const body = req.method === 'GET' ? {} : await readBody(req);
-      const result = found.handler({ req, res, params, body, query: url.searchParams });
+      const result = found.handler({ req, res, params, body, query: url.searchParams, identity });
       if (result !== undefined) sendJson(res, 200, result);
     } catch (err) {
       if (res.headersSent) {

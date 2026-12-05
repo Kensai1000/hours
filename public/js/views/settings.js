@@ -163,7 +163,9 @@ export function SettingsView({ onLogout }) {
       ${!s.authDisabled && html`
         <div class="card card-pad stack">
           <h2>Sitzung</h2>
-          <p class="muted">Das Passwort wird auf dem Server über <code>APP_PASSWORD</code> in der <code>.env</code> gesetzt.</p>
+          <p class="muted">${s.authMode === 'access'
+            ? html`Angemeldet über Cloudflare Access${s.email ? html` als <b>${s.email}</b>` : ''}.`
+            : html`Das Passwort wird auf dem Server über <code>APP_PASSWORD</code> in der <code>.env</code> gesetzt.`}</p>
           <div><button class="btn" onClick=${onLogout}><${Icon} name="logout" />Abmelden</button></div>
         </div>`}
     </div>`;

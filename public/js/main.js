@@ -31,6 +31,7 @@ function useHash() {
 }
 
 function Login() {
+  const s = useStore();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,6 +47,17 @@ function Login() {
       setBusy(false);
     }
   };
+  if (s.authMode === 'access') {
+    // Signed in via Cloudflare Access: reloading sends the browser through the login again.
+    return html`
+      <div class="login">
+        <div class="login-card">
+          <div class="brand"><span class="brand-mark"></span>Stundenwerk</div>
+          <p>Deine Anmeldung ist abgelaufen.</p>
+          <button class="btn primary" onClick=${() => location.reload()}>Neu anmelden</button>
+        </div>
+      </div>`;
+  }
   return html`
     <div class="login">
       <form class="login-card" onSubmit=${submit}>
@@ -79,6 +91,10 @@ function Shell() {
     setTheme(next);
   };
   const logout = async () => {
+    if (s.authMode === 'access') {
+      location.href = '/cdn-cgi/access/logout';
+      return;
+    }
     await api('POST', '/api/logout', {}).catch(() => {});
     set({ auth: false, ready: false });
   };
@@ -130,7 +146,7 @@ function App() {
     api('GET', '/api/session')
       .then(async (session) => {
         if (session.authenticated) await loadBootstrap();
-        set({ auth: session.authenticated, authDisabled: session.auth_disabled });
+        set({ auth: session.authenticated, authDisabled: session.auth_disabled, authMode: session.mode, email: session.email });
       })
       .catch(() => set({ auth: false }));
   }, []);

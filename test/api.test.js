@@ -184,3 +184,67 @@ test('Anmeldung wird nach zu vielen Fehlversuchen gebremst', async () => {
     await guarded.close();
   }
 });
+
+test('Cloudflare Access: nur mit gültigem Token, ohne Passwort', async () => {
+  const { generateKeyPairSync, createSign } = await import('node:crypto');
+  const team = 'team.cloudflareaccess.com';
+  const good = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const foreign = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = { ...good.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256' };
+  const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const token = (claims = {}, { key = good.privateKey, kid = 'k1', alg = 'RS256' } = {}) => {
+    const input = `${b64({ alg, kid, typ: 'JWT' })}.${b64({
+      iss: `https://${team}`, aud: ['app-aud'], email: 'Ich@Example.com', iat: now, nbf: now, exp: now + 600, ...claims,
+    })}`;
+    return `${input}.${createSign('RSA-SHA256').update(input).sign(key).toString('base64url')}`;
+  };
+
+  const guarded = createApp({
+    dataDir: ':memory:',
+    access: { teamDomain: `https://${team}/`, aud: 'app-aud', emails: ['ich@example.com'], fetchKeys: async () => [jwk] },
+  });
+  await new Promise((r) => guarded.server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${guarded.server.address().port}`;
+  const get = (path, jwt) => fetch(url + path, { headers: jwt ? { 'Cf-Access-Jwt-Assertion': jwt } : {} });
+  try {
+    assert.equal((await get('/healthz')).status, 200);
+    assert.equal((await get('/')).status, 403, 'Seite ohne Token gesperrt');
+    assert.equal((await get('/api/session')).status, 401);
+    assert.equal((await get('/api/bootstrap')).status, 401);
+
+    assert.equal((await get('/', token())).status, 200);
+    const session = await (await get('/api/session', token())).json();
+    assert.deepEqual(
+      { authenticated: session.authenticated, mode: session.mode, email: session.email },
+      { authenticated: true, mode: 'access', email: 'ich@example.com' },
+    );
+    assert.equal((await get('/api/bootstrap', token())).status, 200);
+
+    const rejected = {
+      'abgelaufen': token({ exp: now - 10 }),
+      'falsches Team': token({ iss: 'https://anderes.cloudflareaccess.com' }),
+      'falsche Anwendung': token({ aud: ['andere-app'] }),
+      'fremde Adresse': token({ email: 'fremd@example.com' }),
+      'fremder Schlüssel': token({}, { key: foreign.privateKey }),
+      'unbekannte Schlüssel-ID': token({}, { kid: 'k2' }),
+      'ohne Signatur': `${token().split('.').slice(0, 2).join('.')}.`,
+      'alg none': `${b64({ alg: 'none', kid: 'k1' })}.${b64({ iss: `https://${team}`, aud: ['app-aud'], email: 'ich@example.com', exp: now + 600 })}.`,
+      'Unsinn': 'kein.token',
+    };
+    for (const [label, jwt] of Object.entries(rejected)) {
+      assert.equal((await get('/api/bootstrap', jwt)).status, 401, label);
+    }
+
+    const login = await fetch(`${url}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Cf-Access-Jwt-Assertion': token() },
+      body: JSON.stringify({ password: 'egal' }),
+    });
+    assert.equal(login.status, 400, 'kein Passwort-Login im Access-Modus');
+  } finally {
+    await guarded.close();
+  }
+
+  assert.throws(() => createApp({ dataDir: ':memory:' }), /Keine Anmeldung konfiguriert/);
+});

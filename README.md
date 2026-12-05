@@ -34,27 +34,36 @@ Dann <http://localhost:3000> öffnen. Tests: `npm test`.
 
 Stundenwerk läuft als eigener kleiner Docker-Stack und hängt sich nur in das vorhandene Netz des trading-Stacks, damit der bestehende Cloudflare-Tunnel es erreicht. Am trading-Stack selbst wird nichts geändert, es wird kein Port geöffnet.
 
-**1. Code übertragen und starten** – auf dem Mac im Projektordner:
+**1. Login in Cloudflare davor schalten** – Zero Trust → Access → Applications → *Add an application* → *Self-hosted*: Name `Stundenwerk`, Subdomain `zeit`, Domain `spiegelkuss.de`, dieselbe Regel und Login-Methode (Google Workspace) wie bei `buha.spiegelkuss.de`.
 
-```bash
-sh deploy/deploy.sh
-```
-
-Beim ersten Mal wird ein zufälliges Passwort erzeugt und einmalig angezeigt (es steht danach auf dem Server in `~/stundenwerk/.env`).
-
-**2. Adresse im Cloudflare-Tunnel anlegen** – [one.dash.cloudflare.com](https://one.dash.cloudflare.com) → Networks → Tunnels → `trading-vps` → Public Hostname → *Add a public hostname*:
+**2. Adresse im Cloudflare-Tunnel anlegen** – Networking → Tunnels → `trading-vps` → *Add route* → *Published application*:
 
 | Feld | Wert |
 | --- | --- |
 | Subdomain | `zeit` |
 | Domain | `spiegelkuss.de` |
 | Path | *(leer lassen)* |
-| Type | `HTTP` |
+| Service Type | `HTTP` |
 | URL | `stundenwerk:3000` |
 
-Danach ist die App unter <https://zeit.spiegelkuss.de> erreichbar.
+**3. Code übertragen und starten** – auf dem Mac im Projektordner:
 
-**Empfohlen:** zusätzlich eine Cloudflare-Access-Regel für die Adresse (wie bei `buha.spiegelkuss.de`), dann liegt vor dem App-Passwort noch der Cloudflare-Login.
+```bash
+sh deploy/deploy.sh
+```
+
+Danach ist die App unter <https://zeit.spiegelkuss.de> erreichbar, die Anmeldung läuft über den Google-Login von Cloudflare. Ein eigenes Passwort gibt es nicht.
+
+### Anmeldung
+
+Cloudflare Access meldet dich an und schickt bei jeder Anfrage ein signiertes Token mit. Die App prüft dieses Token gegen die Schlüssel des Teams (`ACCESS_TEAM_DOMAIN`) und lässt ohne gültiges Token niemanden hinein – auch dann nicht, wenn die Adresse versehentlich ohne Access-Anwendung veröffentlicht wird.
+
+Optional lässt sich das in `~/stundenwerk/.env` weiter einschränken (danach `docker compose up -d` im selben Ordner):
+
+- `ACCESS_EMAILS` – nur diese E-Mail-Adressen, mit Komma getrennt
+- `ACCESS_AUD` – nur Tokens genau dieser Access-Anwendung (der „Application Audience (AUD) Tag“ aus der Übersicht der Anwendung)
+
+Ohne Cloudflare Access geht es auch mit einem eigenen Passwort: `ACCESS_TEAM_DOMAIN` leer lassen und `APP_PASSWORD` setzen.
 
 ### Aktualisieren
 
@@ -66,10 +75,6 @@ git pull
 sh deploy/deploy.sh
 ```
 
-### Passwort ändern
-
-Auf dem Server in `~/stundenwerk/.env` den Wert `APP_PASSWORD` ändern, dann `docker compose up -d` im selben Ordner.
-
 ## Datensicherung
 
 - Die Datenbank liegt im Docker-Volume `stundenwerk_stundenwerk-data` (`/data/stundenwerk.db`).
@@ -80,11 +85,14 @@ Auf dem Server in `~/stundenwerk/.env` den Wert `APP_PASSWORD` ändern, dann `do
 
 | Variable | Bedeutung |
 | --- | --- |
-| `APP_PASSWORD` | Passwort für die Anmeldung (Pflicht) |
+| `ACCESS_TEAM_DOMAIN` | Team-Domain von Cloudflare Access, z. B. `kps-internal.cloudflareaccess.com` – schaltet die Anmeldung über Cloudflare ein |
+| `ACCESS_EMAILS` | Optional: erlaubte E-Mail-Adressen, mit Komma getrennt |
+| `ACCESS_AUD` | Optional: AUD-Tag der Access-Anwendung |
+| `APP_PASSWORD` | Alternative zu Cloudflare Access: eigenes Passwort |
 | `PORT` | Port im Container, Standard `3000` |
 | `DATA_DIR` | Ordner für die Datenbank, Standard `./data` (im Container `/data`) |
 | `TZ` | Zeitzone, Standard im Compose `Pacific/Honolulu` |
-| `AUTH_DISABLED=1` | Schaltet die eigene Anmeldung ab – nur verwenden, wenn die Adresse vollständig durch Cloudflare Access geschützt ist |
+| `AUTH_DISABLED=1` | Schaltet jede Anmeldung ab – nur für lokale Entwicklung |
 
 ## So wird gerechnet
 

@@ -5,6 +5,8 @@ const listeners = new Set();
 export const state = {
   auth: null, // null = unknown, true/false
   authDisabled: false,
+  authMode: 'password', // 'password' | 'access' | 'none'
+  email: null,
   ready: false,
   businesses: [],
   clients: [],
@@ -52,12 +54,19 @@ export async function api(method, path, body) {
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined,
       credentials: 'same-origin',
+      redirect: 'manual',
     });
   } catch {
     throw new ApiError('Keine Verbindung zum Server');
   }
+  // The API never redirects: a redirect means Cloudflare Access wants a fresh sign-in.
+  if (res.type === 'opaqueredirect') {
+    set({ auth: false, authMode: 'access' });
+    throw new ApiError('Bitte neu anmelden');
+  }
   if (res.status === 401 && path !== '/api/login') {
-    set({ auth: false });
+    // Only the Access gate answers 401 on the otherwise open session endpoint.
+    set(path === '/api/session' ? { auth: false, authMode: 'access' } : { auth: false });
     throw new ApiError('Bitte neu anmelden');
   }
   const data = await res.json().catch(() => ({}));
