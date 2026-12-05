@@ -1,0 +1,13 @@
+{
+  "name": "stundenwerk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zeiterfassung und Abrechnung für Projekte – Kunden, Aufgaben mit Stundensätzen, Timer, Rechnungen.",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "APP_PASSWORD=dev node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\""
+  }
+}
