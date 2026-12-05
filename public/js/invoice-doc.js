@@ -2,8 +2,8 @@ import { html } from './lib.js';
 import { money, qty } from './format.js';
 
 const L = {
-  en: { invoice: 'Invoice', billTo: 'Bill to', date: 'Date', due: 'Due', onReceipt: 'Due on receipt', desc: 'Description', qty: 'Qty', rate: 'Rate', amount: 'Amount', subtotal: 'Subtotal', discount: 'Discount', total: 'Total', void: 'VOID', paid: 'PAID', hours: 'Hours' },
-  de: { invoice: 'Rechnung', billTo: 'Rechnung an', date: 'Datum', due: 'Fällig', onReceipt: 'Sofort fällig', desc: 'Beschreibung', qty: 'Menge', rate: 'Preis', amount: 'Betrag', subtotal: 'Zwischensumme', discount: 'Rabatt', total: 'Gesamt', void: 'STORNIERT', paid: 'BEZAHLT', hours: 'Stunden' },
+  en: { invoice: 'Invoice', billTo: 'Bill to', date: 'Date', due: 'Due', onReceipt: 'Due on receipt', desc: 'Description', qty: 'Qty', rate: 'Rate', amount: 'Amount', subtotal: 'Subtotal', discount: 'Discount', total: 'Total', amountDue: 'Amount due', amountPaid: 'Paid', void: 'VOID', paid: 'PAID', hours: 'Hours' },
+  de: { invoice: 'Rechnung', billTo: 'Rechnung an', date: 'Datum', due: 'Fällig', onReceipt: 'Sofort fällig', desc: 'Beschreibung', qty: 'Menge', rate: 'Preis', amount: 'Betrag', subtotal: 'Zwischensumme', discount: 'Rabatt', total: 'Gesamt', amountDue: 'Rechnungsbetrag', amountPaid: 'Bezahlt', void: 'STORNIERT', paid: 'BEZAHLT', hours: 'Stunden' },
 };
 const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -18,14 +18,15 @@ export function InvoiceDocument({ invoice, business, client }) {
   const sender = [business.address, business.phone, business.email].filter(Boolean).join('\n');
   return html`
     <article class="doc">
+      <div class="doc-band"></div>
       <div class="doc-top">
         <div>
           <div class="doc-biz">${business.name}</div>
           ${sender && html`<div class="doc-sender">${sender}</div>`}
         </div>
         <div class="doc-kind">
-          <div>${t.invoice}</div>
-          <span>${invoice.number}</span>
+          <div class="doc-kind-label">${t.invoice}</div>
+          <div class="doc-no">${invoice.number}</div>
           ${invoice.status === 'void' && html`<div class="doc-void">${t.void}</div>`}
         </div>
       </div>
@@ -33,6 +34,7 @@ export function InvoiceDocument({ invoice, business, client }) {
         <div><dt>${t.billTo}</dt><dd><b>${client.name}</b>${'\n'}${[client.address, client.email].filter(Boolean).join('\n')}</dd></div>
         <div><dt>${t.date}</dt><dd>${docDate(invoice.issue_date, invoice.language)}</dd></div>
         <div><dt>${t.due}</dt><dd>${invoice.due_date === invoice.issue_date ? t.onReceipt : docDate(invoice.due_date, invoice.language)}</dd></div>
+        <div class="doc-due"><dt>${invoice.status === 'paid' ? t.amountPaid : t.amountDue}</dt><dd>${money(invoice.total_cents)}</dd></div>
       </dl>
       <table class="doc-table">
         <thead><tr><th>${t.desc}</th><th>${t.qty}</th><th>${t.rate}</th><th>${t.amount}</th></tr></thead>
