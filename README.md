@@ -4,8 +4,8 @@ Zeiterfassung und Abrechnung für Projektarbeit – ein schlanker, selbst gehost
 
 - **Timer** mit Start/Stopp, läuft serverseitig weiter (auch nach Neuladen oder auf einem anderen Gerät), Startzeit nachträglich korrigierbar
 - **Zeiten nachtragen** mit flexibler Eingabe (`1:30`, `1,5`, `90m`, `45`)
-- **Kunden**, **Aufgaben mit Stundensatz (USD)** und abweichende Sätze je Kunde
-- **Firmen** als Rechnungsabsender, jede mit eigenem Nummernkreis (z. B. `PS-39`), Zahlungsziel, Standardtext und Rechnungssprache (EN/DE)
+- **Kunden** mit Rechnungssprache (Englisch, außer beim Kunden ist Deutsch hinterlegt), **Aufgaben mit Stundensatz (USD)** und abweichende Sätze je Kunde
+- **Firmen** als Rechnungsabsender, jede mit eigenem Nummernkreis (z. B. `PS-39`), Zahlungsziel und Standardtext
 - **Abrechnen**: offene Zeiten je Kunde auswählen → Rechnung (einzeln oder nach Aufgabe zusammengefasst, Zusatzpositionen, Rabatt) → Drucken / als PDF speichern
 - **Keine Doppelabrechnung**: Eine Rechnung sperrt ihre Zeiten. Erst Stornieren oder Löschen der Rechnung gibt sie wieder frei.
 - Auswertung nach Monat und Aufgabe, CSV-Export, CSV-Import (für den Umzug), Datenbank-Download, tägliche automatische Sicherung

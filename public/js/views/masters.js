@@ -21,7 +21,7 @@ function Footer({ onClose, onDelete, isNew, disabled }) {
 function ClientEditor({ client, onClose }) {
   const s = useStore();
   const isNew = !client.id;
-  const [f, setF] = useState({ name: '', email: '', address: '', notes: '', business_id: null, archived: 0, ...client });
+  const [f, setF] = useState({ name: '', email: '', address: '', notes: '', business_id: null, language: 'en', archived: 0, ...client });
   const [rates, setRates] = useState(() => Object.fromEntries(s.client_rates.filter((r) => r.client_id === client.id).map((r) => [r.task_id, r.rate_cents])));
   const up = (patch) => setF((old) => ({ ...old, ...patch }));
   const save = async () => {
@@ -48,6 +48,9 @@ function ClientEditor({ client, onClose }) {
         <${Field} label="E-Mail" cls="c6"><input class="input" type="email" value=${f.email} onInput=${(e) => up({ email: e.target.value })} /><//>
         <${Field} label="Abrechnen über" cls="c6" hint="Deine Firma, die diesem Kunden Rechnungen stellt."><${BusinessSelect} value=${f.business_id} onChange=${(id) => up({ business_id: id })} placeholder="Bei Rechnung wählen" /><//>
         <${Field} label="Rechnungsadresse" cls="c12"><textarea class="textarea" rows="3" value=${f.address} onInput=${(e) => up({ address: e.target.value })} placeholder="Straße&#10;PLZ Ort, Staat"></textarea><//>
+        <${Field} label="Rechnungssprache" cls="c6" hint="Rechnungen sind englisch, außer hier ist Deutsch hinterlegt.">
+          <select class="select" value=${f.language} onChange=${(e) => up({ language: e.target.value })}><option value="en">Englisch</option><option value="de">Deutsch</option></select>
+        <//>
       </div>
       ${tasks.length > 0 && html`
         <div class="stack" style="gap:8px">
@@ -154,7 +157,7 @@ export function TasksView() {
 // --------------------------------------------------------------- businesses
 function BusinessEditor({ business, onClose }) {
   const isNew = !business.id;
-  const [f, setF] = useState({ name: '', email: '', phone: '', address: '', invoice_prefix: 'INV-', next_invoice_no: 1, default_message: '', terms_days: 0, language: 'en', archived: 0, ...business });
+  const [f, setF] = useState({ name: '', email: '', phone: '', address: '', invoice_prefix: 'INV-', next_invoice_no: 1, default_message: '', terms_days: 0, archived: 0, ...business });
   const up = (patch) => setF((old) => ({ ...old, ...patch }));
   const save = async () => {
     const body = { ...f, next_invoice_no: Number(f.next_invoice_no) || 1, terms_days: Number(f.terms_days) || 0 };
@@ -178,12 +181,9 @@ function BusinessEditor({ business, onClose }) {
         <${Field} label="E-Mail" cls="c6"><input class="input" type="email" value=${f.email} onInput=${(e) => up({ email: e.target.value })} /><//>
         <${Field} label="Telefon" cls="c6"><input class="input" value=${f.phone} onInput=${(e) => up({ phone: e.target.value })} /><//>
         <${Field} label="Adresse" cls="c12"><textarea class="textarea" rows="3" value=${f.address} onInput=${(e) => up({ address: e.target.value })} placeholder="PO Box …&#10;Ort, Staat PLZ"></textarea><//>
-        <${Field} label="Nummern-Präfix" cls="c3"><input class="input" value=${f.invoice_prefix} onInput=${(e) => up({ invoice_prefix: e.target.value })} placeholder="PS-" /><//>
-        <${Field} label="Nächste Nr." cls="c3" hint=${`→ ${f.invoice_prefix}${f.next_invoice_no}`}><input class="input num" type="number" min="1" value=${f.next_invoice_no} onInput=${(e) => up({ next_invoice_no: e.target.value })} /><//>
-        <${Field} label="Zahlungsziel (Tage)" cls="c3" hint="0 = sofort fällig"><input class="input num" type="number" min="0" max="365" value=${f.terms_days} onInput=${(e) => up({ terms_days: e.target.value })} /><//>
-        <${Field} label="Rechnungssprache" cls="c3">
-          <select class="select" value=${f.language} onChange=${(e) => up({ language: e.target.value })}><option value="en">Englisch</option><option value="de">Deutsch</option></select>
-        <//>
+        <${Field} label="Nummern-Präfix" cls="c4 half"><input class="input" value=${f.invoice_prefix} onInput=${(e) => up({ invoice_prefix: e.target.value })} placeholder="PS-" /><//>
+        <${Field} label="Nächste Nr." cls="c4 half" hint=${`→ ${f.invoice_prefix}${f.next_invoice_no}`}><input class="input num" type="number" min="1" value=${f.next_invoice_no} onInput=${(e) => up({ next_invoice_no: e.target.value })} /><//>
+        <${Field} label="Zahlungsziel (Tage)" cls="c4 half" hint="0 = sofort fällig"><input class="input num" type="number" min="0" max="365" value=${f.terms_days} onInput=${(e) => up({ terms_days: e.target.value })} /><//>
         <${Field} label="Standardtext auf Rechnungen" cls="c12" hint="Zahlungshinweis, Bankverbindung, Dank – wird bei jeder neuen Rechnung vorgeschlagen.">
           <textarea class="textarea" rows="4" value=${f.default_message} onInput=${(e) => up({ default_message: e.target.value })} placeholder="Please submit payment by ACH transfer. …"></textarea>
         <//>

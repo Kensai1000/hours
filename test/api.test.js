@@ -107,6 +107,21 @@ test('Rechnung sperrt Zeiten – keine Doppelabrechnung', async () => {
   assert.equal((await api('GET', `/api/entries?client_id=${client.id}&status=unbilled`)).data.totals.count, 4);
 });
 
+test('Rechnungssprache kommt vom Kunden – Englisch, außer Deutsch ist hinterlegt', async () => {
+  const [entry] = (await api('GET', `/api/entries?client_id=${client.id}&status=unbilled`)).data.entries;
+  const preview = async () => (await api('POST', '/api/invoices/preview', { client_id: client.id, business_id: business.id, entry_ids: [entry.id], issue_date: '2026-12-05' })).data;
+  assert.equal(client.language, 'en');
+  assert.equal((await preview()).language, 'en');
+  // The business no longer decides the language.
+  await api('PUT', `/api/businesses/${business.id}`, { language: 'de' });
+  assert.equal((await preview()).language, 'en');
+  const german = (await api('PUT', `/api/clients/${client.id}`, { language: 'de' })).data.client;
+  assert.equal(german.language, 'de');
+  assert.equal((await preview()).language, 'de');
+  assert.equal((await api('PUT', `/api/clients/${client.id}`, { name: client.name })).data.client.language, 'de', 'bleibt beim Speichern erhalten');
+  assert.equal((await api('PUT', `/api/clients/${client.id}`, { language: 'en' })).data.client.language, 'en');
+});
+
 test('Fremde Einträge und nicht abrechenbare Zeiten können nicht berechnet werden', async () => {
   const foreign = (await api('POST', '/api/entries', { date: '2026-03-01', minutes: 30, task_id: pm.id, client_id: other.id })).data;
   const r1 = await api('POST', '/api/invoices', { client_id: client.id, business_id: business.id, entry_ids: [foreign.id], issue_date: '2026-12-05' });

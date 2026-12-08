@@ -147,7 +147,6 @@ export function createApp({ dataDir, password, authDisabled = false, access = nu
       next_invoice_no: int(body.next_invoice_no ?? existing.next_invoice_no ?? 1, { min: 1, max: 99999999, name: 'Nächste Nummer' }),
       default_message: str(body.default_message ?? existing.default_message, { max: 2000, name: 'Standardtext' }),
       terms_days: int(body.terms_days ?? existing.terms_days ?? 0, { min: 0, max: 365, name: 'Zahlungsziel' }),
-      language: ['en', 'de'].includes(body.language ?? existing.language) ? (body.language ?? existing.language) : 'en',
       archived: (body.archived ?? existing.archived) ? 1 : 0,
     };
   }
@@ -155,9 +154,9 @@ export function createApp({ dataDir, password, authDisabled = false, access = nu
   route('POST', '/api/businesses', ({ body }) => {
     const f = businessFields(body);
     const { lastInsertRowid } = run(
-      `INSERT INTO businesses (name, email, phone, address, invoice_prefix, next_invoice_no, default_message, terms_days, language, archived)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      f.name, f.email, f.phone, f.address, f.invoice_prefix, f.next_invoice_no, f.default_message, f.terms_days, f.language, f.archived,
+      `INSERT INTO businesses (name, email, phone, address, invoice_prefix, next_invoice_no, default_message, terms_days, archived)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      f.name, f.email, f.phone, f.address, f.invoice_prefix, f.next_invoice_no, f.default_message, f.terms_days, f.archived,
     );
     return mustExist('businesses', lastInsertRowid, 'Firma');
   });
@@ -165,8 +164,8 @@ export function createApp({ dataDir, password, authDisabled = false, access = nu
   route('PUT', '/api/businesses/:id', ({ params, body }) => {
     const f = businessFields(body, mustExist('businesses', params.id, 'Firma'));
     run(
-      `UPDATE businesses SET name=?, email=?, phone=?, address=?, invoice_prefix=?, next_invoice_no=?, default_message=?, terms_days=?, language=?, archived=? WHERE id=?`,
-      f.name, f.email, f.phone, f.address, f.invoice_prefix, f.next_invoice_no, f.default_message, f.terms_days, f.language, f.archived, params.id,
+      `UPDATE businesses SET name=?, email=?, phone=?, address=?, invoice_prefix=?, next_invoice_no=?, default_message=?, terms_days=?, archived=? WHERE id=?`,
+      f.name, f.email, f.phone, f.address, f.invoice_prefix, f.next_invoice_no, f.default_message, f.terms_days, f.archived, params.id,
     );
     return mustExist('businesses', params.id, 'Firma');
   });
@@ -191,6 +190,8 @@ export function createApp({ dataDir, password, authDisabled = false, access = nu
       address: str(body.address ?? existing.address, { max: 500, name: 'Adresse' }),
       notes: str(body.notes ?? existing.notes, { max: 2000, name: 'Notizen' }),
       business_id: businessId,
+      // Invoices are English unless the client is explicitly set to German.
+      language: (body.language ?? existing.language) === 'de' ? 'de' : 'en',
       archived: (body.archived ?? existing.archived) ? 1 : 0,
     };
   }
@@ -210,8 +211,8 @@ export function createApp({ dataDir, password, authDisabled = false, access = nu
   route('POST', '/api/clients', ({ body }) => transaction(db, () => {
     const f = clientFields(body);
     const { lastInsertRowid } = run(
-      'INSERT INTO clients (name, email, address, notes, business_id, archived) VALUES (?, ?, ?, ?, ?, ?)',
-      f.name, f.email, f.address, f.notes, f.business_id, f.archived,
+      'INSERT INTO clients (name, email, address, notes, business_id, language, archived) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      f.name, f.email, f.address, f.notes, f.business_id, f.language, f.archived,
     );
     saveClientRates(lastInsertRowid, body.rates);
     return {
@@ -222,8 +223,8 @@ export function createApp({ dataDir, password, authDisabled = false, access = nu
 
   route('PUT', '/api/clients/:id', ({ params, body }) => transaction(db, () => {
     const f = clientFields(body, mustExist('clients', params.id, 'Kunde'));
-    run('UPDATE clients SET name=?, email=?, address=?, notes=?, business_id=?, archived=? WHERE id=?',
-      f.name, f.email, f.address, f.notes, f.business_id, f.archived, params.id);
+    run('UPDATE clients SET name=?, email=?, address=?, notes=?, business_id=?, language=?, archived=? WHERE id=?',
+      f.name, f.email, f.address, f.notes, f.business_id, f.language, f.archived, params.id);
     saveClientRates(params.id, body.rates);
     return {
       client: mustExist('clients', params.id, 'Kunde'),
@@ -479,7 +480,7 @@ export function createApp({ dataDir, password, authDisabled = false, access = nu
   function composeInvoice(body) {
     const client = mustExist('clients', int(body.client_id, { name: 'Kunde' }), 'Kunde');
     const business = mustExist('businesses', int(body.business_id, { name: 'Firma' }), 'Firma');
-    const language = ['en', 'de'].includes(body.language) ? body.language : business.language;
+    const language = ['en', 'de'].includes(body.language) ? body.language : client.language;
     const grouping = body.grouping === 'task' ? 'task' : 'entry';
     const issueDate = isoDate(body.issue_date, { name: 'Rechnungsdatum' });
     const dueDate = body.due_date

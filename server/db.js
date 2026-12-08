@@ -128,6 +128,11 @@ const MIGRATIONS = [
     value TEXT NOT NULL
   );
   `,
+  // The invoice language belongs to the client: English unless the client is
+  // set to German. businesses.language is no longer used.
+  `
+  ALTER TABLE clients ADD COLUMN language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en','de'));
+  `,
 ];
 
 export function openDatabase(dataDir) {
